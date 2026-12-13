@@ -39,7 +39,7 @@ spec:
           targetRevision: {{ tpl .Values.revision . }}
           namespace: {{ tpl .Values.namespace . }}
           pathPrefix: {{ tpl .Values.path . | trimSuffix "/" | quote }}
-          appsValuesObjects: {{ tpl (toYaml (.Values.appsValuesObjects | default dict)) . | fromYaml | toJson | quote }}
+          applicationSetName: {{ tpl .Values.name . }}
 {{ if or (and $hasEnabledApps (gt (len $enabledApps) 0)) (gt (len $disabledApps) 0) }}
       selector:
         matchExpressions:
@@ -74,11 +74,11 @@ spec:
         argocd.argoproj.io/sync-wave: "0"
         basenameNormalized: '{{`{{.path.basenameNormalized}}`}}'
         basename: '{{`{{.path.basename}}`}}'
-        path: '{{`{{ trimPrefix "/" (trimPrefix .values.pathPrefix .path.path) }}`}}'
+        path: '{{`{{ regexReplaceAll "[^A-Za-z0-9.-]+" "-" (replace "/" "." (trimAll "/" (trimPrefix .values.pathPrefix .path.path))) }}`}}'
       finalizers:
         # https://argo-cd.readthedocs.io/en/latest/user-guide/app_deletion/#about-the-deletion-finalizer
         - resources-finalizer.argocd.argoproj.io
-      name: '{{`{{.values.namespace}}`}}.{{`{{.path.basenameNormalized | lower}}`}}'
+      name: '{{`{{.values.applicationSetName}}`}}.{{`{{ replace "/" "." (trimPrefix (printf "%s/" .values.pathPrefix) .path.path) }}`}}'
     spec:
       # --- DEFAULTS ---
       project: '{{`{{.values.applicationProject}}`}}' # TODO: Redundant project config?
