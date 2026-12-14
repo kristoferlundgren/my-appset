@@ -20,16 +20,12 @@ spec:
 {{- $enabledApps := .Values.enabledApps | default list }}
 {{- $disabledApps := .Values.disabledApps | default list }}
         files:
-{{- if and $hasEnabledApps (eq (len $enabledApps) 0) }}
-          []
-{{- else }}
           - path: {{ tpl .Values.path . }}/**/app.yaml # Deploy all apps
           - path: {{ tpl .Values.path . }}/**/*.app.yaml # Support multiple app.yaml files per app.
           - path: {{ tpl .Values.path . }}/**/_*.yaml # Exclude files starting with "_"
             exclude: true
           - path: {{ tpl .Values.path . }}/**/*template*/*app.yaml # Exclude template directories
             exclude: true
-{{- end }}
 
         # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Generators-Git/#pass-additional-key-value-pairs-via-values-field
         values:
@@ -41,23 +37,27 @@ spec:
           pathPrefix: {{ tpl .Values.path . | trimSuffix "/" | quote }}
           appsValuesObjects: {{ tpl (toYaml (.Values.appsValuesObjects | default dict)) . | fromYaml | toJson | quote }}
           applicationSetName: {{ tpl .Values.name . }}
-{{ if or (and $hasEnabledApps (gt (len $enabledApps) 0)) (gt (len $disabledApps) 0) }}
+          applicationName: '{{`{{ printf "%s.%s" `}}{{ tpl .Values.name . | quote }}{{` (regexReplaceAll "[^a-z0-9.-]+" (lower (replace "/" "." (trimPrefix `}}{{ printf "%s/" (tpl .Values.path . | trimSuffix "/") | quote }}{{` .path.path))) "-") }}`}}'
+{{ if or $hasEnabledApps (gt (len $disabledApps) 0) }}
       selector:
         matchExpressions:
-{{ if and $hasEnabledApps (gt (len $enabledApps) 0) }}
-          - key: path.basename
+{{ if $hasEnabledApps }}
+          - key: values.applicationName
             operator: In
             values:
+{{ if eq (len $enabledApps) 0 }}
+              - ""
+{{ end }}
 {{ range $app := $enabledApps }}
-              - {{ $app | quote }}
+              - {{ printf "%s.%s" (tpl $.Values.name $) $app | quote }}
 {{ end }}
 {{ end }}
 {{ if gt (len $disabledApps) 0 }}
-          - key: path.basename
+          - key: values.applicationName
             operator: NotIn
             values:
 {{ range $app := $disabledApps }}
-              - {{ $app | quote }}
+              - {{ printf "%s.%s" (tpl $.Values.name $) $app | quote }}
 {{ end }}
 {{ end }}
 {{ end }}
@@ -79,7 +79,7 @@ spec:
       finalizers:
         # https://argo-cd.readthedocs.io/en/latest/user-guide/app_deletion/#about-the-deletion-finalizer
         - resources-finalizer.argocd.argoproj.io
-      name: '{{`{{.values.applicationSetName}}`}}.{{`{{ regexReplaceAll "[^a-z0-9.-]+" (lower (replace "/" "." (trimPrefix (printf "%s/" .values.pathPrefix) .path.path))) "-" }}`}}'
+      name: '{{`{{.values.applicationName}}`}}'
     spec:
       # --- DEFAULTS ---
       project: '{{`{{.values.applicationProject}}`}}' # TODO: Redundant project config?
@@ -168,10 +168,11 @@ spec:
       sources:
         {{`{{- range $sources }}`}}
         {{`{{- $apps := fromJson $.values.appsValuesObjects }}`}}
-        {{`{{- if and (hasKey $.path "basenameNormalized") (hasKey $apps $.path.basenameNormalized) (eq (get . "ref") "") (hasKey . "helm") }}`}}
+        {{`{{- $appPath := trimPrefix (printf "%s." $.values.applicationSetName) $.values.applicationName }}`}}
+        {{`{{- if and (hasKey $apps $appPath) (eq (get . "ref") "") (hasKey . "helm") }}`}}
         {{`{{- $helm := deepCopy .helm }}`}}
         {{`{{- $existing := default dict (get $helm "valuesObject") }}`}}
-        {{`{{- $_ := set $helm "valuesObject" (mergeOverwrite $existing (index $apps $.path.basenameNormalized)) }}`}}
+        {{`{{- $_ := set $helm "valuesObject" (mergeOverwrite $existing (index $apps $appPath)) }}`}}
         - {{`{{ mergeOverwrite . (dict "helm" $helm) | toJson }}`}}
         {{`{{- else }}`}}
         - {{`{{ . | toJson }}`}}
