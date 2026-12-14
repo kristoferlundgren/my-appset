@@ -79,7 +79,7 @@ spec:
       finalizers:
         # https://argo-cd.readthedocs.io/en/latest/user-guide/app_deletion/#about-the-deletion-finalizer
         - resources-finalizer.argocd.argoproj.io
-      name: '{{`{{.values.applicationSetName}}`}}.{{`{{ regexReplaceAll "[^a-z0-9.-]+" (lower (replace "/" "-" (trimPrefix (printf "%s/" .values.pathPrefix) .path.path))) "-" }}`}}'
+      name: '{{`{{.values.applicationSetName}}`}}.{{`{{ regexReplaceAll "[^a-z0-9.-]+" (lower (replace "/" "." (trimPrefix (printf "%s/" .values.pathPrefix) .path.path))) "-" }}`}}'
     spec:
       # --- DEFAULTS ---
       project: '{{`{{.values.applicationProject}}`}}' # TODO: Redundant project config?
