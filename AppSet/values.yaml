@@ -10,7 +10,7 @@ repoURL: change-me
 revision: main
 managedNamespaceMetadata: null
 
-# # Exact Application names without the ApplicationSet name prefix.
+# # Normalized app paths without the ApplicationSet prefix. * matches any characters.
 # # An empty enabled list means no applications are enabled.
 # enabledApps:
 #   - appset

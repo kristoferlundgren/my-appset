@@ -39,27 +39,23 @@ spec:
           applicationSetName: {{ tpl .Values.name . }}
           applicationName: '{{`{{ printf "%s.%s" `}}{{ tpl .Values.name . | quote }}{{` (regexReplaceAll "[^a-z0-9.-]+" (lower (replace "/" "." (trimPrefix `}}{{ printf "%s/" (tpl .Values.path . | trimSuffix "/") | quote }}{{` .path.path))) "-") }}`}}'
 {{ if or $hasEnabledApps (gt (len $disabledApps) 0) }}
+          applicationSelected: >-
+            {{`{{- $path := regexReplaceAll "[^a-z0-9.-]+" (lower (replace "/" "." (trimPrefix `}}{{ printf "%s/" (tpl .Values.path . | trimSuffix "/") | quote }}{{` .path.path))) "-" -}}`}}
+            {{`{{- $enabled := `}}{{ if $hasEnabledApps }}false{{ else }}true{{ end }}{{` -}}`}}
+{{ range $app := $enabledApps }}
+            {{`{{- if regexMatch `}}{{ printf "^%s$" (replace "\\*" ".*" (regexQuoteMeta $app)) | quote }}{{` $path }}{{ $enabled = true }}{{ end -}}`}}
+{{ end }}
+            {{`{{- $disabled := false -}}`}}
+{{ range $app := $disabledApps }}
+            {{`{{- if regexMatch `}}{{ printf "^%s$" (replace "\\*" ".*" (regexQuoteMeta $app)) | quote }}{{` $path }}{{ $disabled = true }}{{ end -}}`}}
+{{ end }}
+            {{`{{- printf "%t" (and $enabled (not $disabled)) -}}`}}
       selector:
         matchExpressions:
-{{ if $hasEnabledApps }}
-          - key: values.applicationName
+          - key: values.applicationSelected
             operator: In
             values:
-{{ if eq (len $enabledApps) 0 }}
-              - ""
-{{ end }}
-{{ range $app := $enabledApps }}
-              - {{ printf "%s.%s" (tpl $.Values.name $) $app | quote }}
-{{ end }}
-{{ end }}
-{{ if gt (len $disabledApps) 0 }}
-          - key: values.applicationName
-            operator: NotIn
-            values:
-{{ range $app := $disabledApps }}
-              - {{ printf "%s.%s" (tpl $.Values.name $) $app | quote }}
-{{ end }}
-{{ end }}
+              - "true"
 {{ end }}
   ignoreApplicationDifferences:
     # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync
