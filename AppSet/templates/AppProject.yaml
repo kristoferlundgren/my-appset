@@ -2,8 +2,8 @@
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: {{ .Values.applicationProject }}
+  name: {{ tpl .Values.applicationProject . }}
   namespace: argocd
 spec:
-  {{- toYaml .Values.appProjectSpec | nindent 2 }}
+  {{- tpl (toYaml .Values.appProjectSpec) . | nindent 2 }}
 {{- end }}
