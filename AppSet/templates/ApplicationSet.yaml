@@ -61,6 +61,8 @@ spec:
     # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync
     - jsonPointers:
         - /spec/syncPolicy
+    - jsonPointers:
+        - /spec/source/helm/values
   syncPolicy:
     # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#managed-applications-modification-policies
     applicationsSync: sync # create-only, create-update, create-delete, sync (default)
