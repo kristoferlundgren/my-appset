@@ -117,7 +117,11 @@ spec:
   # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Template/#template-patch
   # https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/
   templatePatch: |
-    {{`{{- if or (hasKey . "metadata") (hasKey . "spec") }}`}}
+    {{`{{- $apps := fromJson .values.appsValuesObjects }}`}}
+    {{`{{- $appPath := trimPrefix (printf "%s." .values.applicationSetName) .values.applicationName }}`}}
+    {{`{{- $hasAppValues := hasKey $apps $appPath }}`}}
+    {{`{{- $spec := default dict (get . "spec") }}`}}
+    {{`{{- if or (hasKey . "metadata") (hasKey . "spec") $hasAppValues }}`}}
     {{`{{- if hasKey . "metadata" }}`}}
     metadata:
       {{`{{- if hasKey .metadata "annotations" }}`}}
@@ -134,7 +138,7 @@ spec:
       {{`{{- end }}`}}
     {{`{{- end }}`}}
 
-    {{`{{- if hasKey . "spec" }}`}}
+    {{`{{- if or (hasKey . "spec") $hasAppValues }}`}}
     spec:
       # Build the final sources list from spec.source and/or spec.sources.
       # Preserve the generated $values source unless the app already defines
@@ -143,8 +147,8 @@ spec:
       {{`{{- $valuesSource := dict "repoURL" .values.repoURL "targetRevision" .values.targetRevision "ref" "values" }}`}}
       {{`{{- $sources := list }}`}}
       {{`{{- $hasValuesRef := false }}`}}
-      {{`{{- if and (hasKey .spec "source") (kindIs "map" .spec.source) }}`}}
-      {{`{{- $primarySource := mergeOverwrite $defaultSource .spec.source }}`}}
+      {{`{{- if and (hasKey $spec "source") (kindIs "map" $spec.source) }}`}}
+      {{`{{- $primarySource := mergeOverwrite $defaultSource $spec.source }}`}}
       # Helm chart sources must not keep the default Git path from the base template.
       {{`{{- if hasKey $primarySource "chart" }}`}}
       {{`{{- $_ := unset $primarySource "path" }}`}}
@@ -152,22 +156,23 @@ spec:
       {{`{{- $sources = append $sources $primarySource }}`}}
       {{`{{- end }}`}}
 
-      {{`{{- if hasKey .spec "sources" }}`}}
-      {{`{{- range .spec.sources }}`}}
+      {{`{{- if hasKey $spec "sources" }}`}}
+      {{`{{- range $spec.sources }}`}}
       {{`{{- if eq (get . "ref") "values" }}`}}
       {{`{{- $hasValuesRef = true }}`}}
       {{`{{- end }}`}}
       {{`{{- $sources = append $sources . }}`}}
       {{`{{- end }}`}}
       {{`{{- end }}`}}
+      {{`{{- if and (eq (len $sources) 0) $hasAppValues }}`}}
+      {{`{{- $sources = append $sources $defaultSource }}`}}
+      {{`{{- end }}`}}
 
       {{`{{- if gt (len $sources) 0 }}`}}
       source: null
       sources:
         {{`{{- range $sources }}`}}
-        {{`{{- $apps := fromJson $.values.appsValuesObjects }}`}}
-        {{`{{- $appPath := trimPrefix (printf "%s." $.values.applicationSetName) $.values.applicationName }}`}}
-        {{`{{- if and (hasKey $apps $appPath) (eq (get . "ref") "") (hasKey . "helm") }}`}}
+        {{`{{- if and $hasAppValues (eq (get . "ref") "") (hasKey . "helm") }}`}}
         {{`{{- $helm := deepCopy .helm }}`}}
         {{`{{- $existing := default dict (get $helm "valuesObject") }}`}}
         {{`{{- $_ := set $helm "valuesObject" (mergeOverwrite $existing (index $apps $appPath)) }}`}}
@@ -181,55 +186,55 @@ spec:
         {{`{{- end }}`}}
       {{`{{- end }}`}}
 
-      {{`{{- if hasKey .spec "destination" }}`}}
+      {{`{{- if hasKey $spec "destination" }}`}}
       destination:
         # namespace
-        {{`{{- if hasKey .spec.destination "namespace" }}`}}
-        namespace: {{`{{ .spec.destination.namespace | quote }}`}}
+        {{`{{- if hasKey $spec.destination "namespace" }}`}}
+        namespace: {{`{{ $spec.destination.namespace | quote }}`}}
         {{`{{- end }}`}}
 
         # server
-        {{`{{- if hasKey .spec.destination "server" }}`}}
-        server: {{`{{ .spec.destination.server | quote }}`}}
+        {{`{{- if hasKey $spec.destination "server" }}`}}
+        server: {{`{{ $spec.destination.server | quote }}`}}
         {{`{{- end }}`}}
       {{`{{- end }}`}}
 
       # info
-      {{`{{- if hasKey .spec "info" }}`}}
-      info: '{{`{{ .spec.info | quote }}`}}'
+      {{`{{- if hasKey $spec "info" }}`}}
+      info: '{{`{{ $spec.info | quote }}`}}'
       {{`{{- end }}`}}
 
-      {{`{{- if hasKey .spec "syncPolicy" }}`}}
+      {{`{{- if hasKey $spec "syncPolicy" }}`}}
       syncPolicy:
         # automated
-        {{`{{- if hasKey .spec.syncPolicy "automated" }}`}}
-        automated: {{`{{ .spec.syncPolicy.automated | toJson }}`}}
+        {{`{{- if hasKey $spec.syncPolicy "automated" }}`}}
+        automated: {{`{{ $spec.syncPolicy.automated | toJson }}`}}
         {{`{{- end }}`}}
 
         # syncOptions
-        {{`{{- if hasKey .spec.syncPolicy "syncOptions" }}`}}
-        syncOptions: {{`{{ .spec.syncPolicy.syncOptions | toJson }}`}}
+        {{`{{- if hasKey $spec.syncPolicy "syncOptions" }}`}}
+        syncOptions: {{`{{ $spec.syncPolicy.syncOptions | toJson }}`}}
         {{`{{- end }}`}}
 
         # managedNamespaceMetadata
-        {{`{{- if hasKey .spec.syncPolicy "managedNamespaceMetadata" }}`}}
-        managedNamespaceMetadata: {{`{{ .spec.syncPolicy.managedNamespaceMetadata | toJson }}`}}
+        {{`{{- if hasKey $spec.syncPolicy "managedNamespaceMetadata" }}`}}
+        managedNamespaceMetadata: {{`{{ $spec.syncPolicy.managedNamespaceMetadata | toJson }}`}}
         {{`{{- end }}`}}
 
         # retry
-        {{`{{- if hasKey .spec.syncPolicy "retry" }}`}}
-        retry: {{`{{ .spec.syncPolicy.retry | toJson }}`}}
+        {{`{{- if hasKey $spec.syncPolicy "retry" }}`}}
+        retry: {{`{{ $spec.syncPolicy.retry | toJson }}`}}
         {{`{{- end }}`}}
       {{`{{- end }}`}}
 
       # ignoreDifferences
-      {{`{{- if hasKey .spec "ignoreDifferences" }}`}}
-      ignoreDifferences: '{{`{{ .spec.ignoreDifferences | quote }}`}}'
+      {{`{{- if hasKey $spec "ignoreDifferences" }}`}}
+      ignoreDifferences: '{{`{{ $spec.ignoreDifferences | quote }}`}}'
       {{`{{- end }}`}}
 
       # sourceHydrator
-      {{`{{- if hasKey .spec "sourceHydrator" }}`}}
-      sourceHydrator: '{{`{{ .spec.sourceHydrator | quote }}`}}'
+      {{`{{- if hasKey $spec "sourceHydrator" }}`}}
+      sourceHydrator: '{{`{{ $spec.sourceHydrator | quote }}`}}'
       {{`{{- end }}`}}
     {{`{{- end }}`}}
     {{`{{- else }}`}}
