@@ -61,8 +61,10 @@ spec:
     # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync
     - jsonPointers:
         - /spec/syncPolicy
-    - jqPathExpressions:
-        - '.spec.sources[]?.helm.values'
+    # Keep bootstrap-managed sources, including either Helm values format.
+    - name: {{ tpl .Values.name . }}.appset
+      jsonPointers:
+        - /spec/sources
   syncPolicy:
     # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#managed-applications-modification-policies
     applicationsSync: sync # create-only, create-update, create-delete, sync (default)
@@ -174,7 +176,12 @@ spec:
         {{`{{- range $sources }}`}}
         {{`{{- if and $hasAppValues (eq (get . "ref") "") (hasKey . "helm") }}`}}
         {{`{{- $helm := deepCopy .helm }}`}}
-        {{`{{- $existing := default dict (get $helm "valuesObject") }}`}}
+        {{`{{- $existing := dict }}`}}
+        {{`{{- if hasKey $helm "valuesObject" }}`}}
+        {{`{{- $existing = default dict (get $helm "valuesObject") }}`}}
+        {{`{{- else if hasKey $helm "values" }}`}}
+        {{`{{- $existing = fromYaml (get $helm "values") }}`}}
+        {{`{{- end }}`}}
         {{`{{- $_ := set $helm "valuesObject" (mergeOverwrite $existing (index $apps $appPath)) }}`}}
         - {{`{{ mergeOverwrite . (dict "helm" $helm) | toJson }}`}}
         {{`{{- else }}`}}
