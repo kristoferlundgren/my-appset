@@ -151,7 +151,15 @@ spec:
       {{`{{- $sources := list }}`}}
       {{`{{- $hasValuesRef := false }}`}}
       {{`{{- if and (hasKey $spec "source") (kindIs "map" $spec.source) }}`}}
-      {{`{{- $primarySource := mergeOverwrite $defaultSource $spec.source }}`}}
+      {{`{{- $sourceDefaults := deepCopy $defaultSource }}`}}
+      # A repo-less path: manifests refers to the app's local Kustomize directory.
+      {{`{{- if and (eq (get $spec.source "path") "manifests") (not (hasKey $spec.source "repoURL")) }}`}}
+      {{`{{- $_ := unset $sourceDefaults "helm" }}`}}
+      {{`{{- $sourceDefaults = mergeOverwrite $sourceDefaults $spec.source (dict "path" (printf "%s/manifests" .path.path)) }}`}}
+      {{`{{- else }}`}}
+      {{`{{- $sourceDefaults = mergeOverwrite $sourceDefaults $spec.source }}`}}
+      {{`{{- end }}`}}
+      {{`{{- $primarySource := $sourceDefaults }}`}}
       # Helm chart sources must not keep the default Git path from the base template.
       {{`{{- if hasKey $primarySource "chart" }}`}}
       {{`{{- $_ := unset $primarySource "path" }}`}}

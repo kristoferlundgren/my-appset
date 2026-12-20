@@ -17,6 +17,18 @@ Place `app.yaml` files where you deploy your Helm charts or Kustomizations:
 
 The directory content will be deployed by an ArgoCD Application, managed by the ArgoCD ApplicationSet.
 
+For a Kustomization in an app's `manifests/` directory, use:
+
+```yaml
+spec:
+  source:
+    path: manifests
+```
+
+The path is relative to the app directory. The ApplicationSet uses its configured
+repository and revision and lets Argo CD detect the Kustomization. An explicit
+`repoURL` retains the normal source override behavior.
+
 ## Self deployment
 
 Please consider deploying the ApplicationSet itself as an Application managed by the ApplicationSet.
