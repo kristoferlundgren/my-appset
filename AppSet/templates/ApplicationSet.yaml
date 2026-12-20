@@ -176,13 +176,7 @@ spec:
         {{`{{- range $sources }}`}}
         {{`{{- if and $hasAppValues (eq (get . "ref") "") (hasKey . "helm") }}`}}
         {{`{{- $helm := deepCopy .helm }}`}}
-        # Argo CD uses valuesObject instead of values when both are present.
-        {{`{{- $existing := dict }}`}}
-        {{`{{- if kindIs "map" (get $helm "valuesObject") }}`}}
-        {{`{{- $existing = deepCopy $helm.valuesObject }}`}}
-        {{`{{- else if get $helm "values" }}`}}
-        {{`{{- $existing = fromYaml $helm.values }}`}}
-        {{`{{- end }}`}}
+        {{`{{- $existing := default dict (get $helm "valuesObject") }}`}}
         {{`{{- $_ := set $helm "valuesObject" (mergeOverwrite $existing (index $apps $appPath)) }}`}}
         - {{`{{ mergeOverwrite . (dict "helm" $helm) | toJson }}`}}
         {{`{{- else }}`}}
