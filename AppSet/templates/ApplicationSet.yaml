@@ -6,7 +6,7 @@ kind: ApplicationSet
 # https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/
 metadata:
   namespace: {{ tpl .Values.namespace . }}
-  name: appset.{{ tpl .Values.name . }}
+  name: {{ tpl .Values.name . }}.appset
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
